@@ -4,7 +4,7 @@ Dynamic-Island-style notifications for Tauri 2 apps on macOS: a borderless,
 transparent, always-on-top window that morphs out of the MacBook notch or
 floats below the menu bar on notchless displays.
 
-![Floating notification card below the macOS menu bar](https://raw.githubusercontent.com/PycKamil/tauri-plugin-notch/main/docs/floating-card.png)
+![Notification card flying in below the macOS menu bar and dismissing](https://raw.githubusercontent.com/PycKamil/tauri-plugin-notch/main/docs/floating-card.gif)
 
 This repository contains the `tauri-plugin-notch` Tauri 2 plugin crate and a
 small example app. The plugin embeds its notification window, so applications
