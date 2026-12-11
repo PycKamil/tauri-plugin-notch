@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "notch",
+  "description": "Notch window: renders the island/floating card and calls the notch_* commands.",
+  "windows": ["notch"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notch Example</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font-family:-apple-system,"SF Pro Text",sans-serif;background:#14161a;color:#eef1f6;
+       min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
+  h1{font-size:22px;font-weight:650}
+  p{color:#9aa3b2;font-size:14px;max-width:460px;text-align:center;line-height:1.5}
+  button{background:#f26a1b;color:#fff;border:0;border-radius:999px;padding:10px 22px;
+         font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  button:active{transform:scale(.97)}
+  #status{font-size:13px;color:#7ee2a8;min-height:20px}
+  #status.err{color:#ff8f8f}
+  code{background:#23262d;border-radius:6px;padding:1px 6px;font-size:12.5px}
+</style>
+</head>
+<body>
+  <h1>tauri-plugin-notch example</h1>
+  <p>On a notched Mac the card expands from the camera housing; on any other
+     display (or the main screen when it has no notch) it floats below the
+     menu bar. Click the card's action button and watch for
+     <code>notch-action</code> below.</p>
+  <button id="showBtn" type="button">Show notification</button>
+  <p id="status"></p>
+  <script src="main.js"></script>
+</body>
+</html>
