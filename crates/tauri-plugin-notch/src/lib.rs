@@ -90,6 +90,25 @@ struct NotchSession {
     expanded: bool,
 }
 
+impl NotchSession {
+    /// Whether an activity with this ID is active or queued.
+    fn has_activity(&self, id: &str) -> bool {
+        self.active
+            .iter()
+            .chain(self.queue.iter())
+            .any(|v| v.get("id").and_then(Value::as_str) == Some(id))
+    }
+}
+
+/// Queue order: higher `priority` first, then FIFO by `sequence`.
+fn queue_order(a: &Value, b: &Value) -> std::cmp::Ordering {
+    let priority = |v: &Value| v.get("priority").and_then(Value::as_i64).unwrap_or(0);
+    let sequence = |v: &Value| v.get("sequence").and_then(Value::as_u64);
+    priority(b)
+        .cmp(&priority(a))
+        .then_with(|| sequence(a).cmp(&sequence(b)))
+}
+
 /// Runs `f` on the main thread (AppKit) and waits for it. Only from a
 /// command running off it (async commands run on the async runtime).
 fn on_main<R: Runtime, T: Send + 'static>(
@@ -385,6 +404,7 @@ mod commands {
     use super::*;
 
     #[tauri::command]
+    #[allow(clippy::too_many_arguments)] // each argument is a JS parameter
     pub(crate) async fn show_notch_notification<R: Runtime>(
         app: AppHandle<R>,
         state: tauri::State<'_, NotchState>,
@@ -417,12 +437,7 @@ mod commands {
         });
         let (active, payload) = {
             let mut session = state.session.lock().map_err(|e| e.to_string())?;
-            let id_taken = session
-                .active
-                .iter()
-                .chain(session.queue.iter())
-                .any(|v| v.get("id").and_then(Value::as_str) == Some(activity_id.as_str()));
-            if id_taken {
+            if session.has_activity(&activity_id) {
                 return Err(format!(
                     "notch activity \"{activity_id}\" is already active or queued; use update_notch_activity to change it"
                 ));
@@ -440,17 +455,7 @@ mod commands {
                     ));
                 }
                 session.queue.push(payload.clone());
-                session.queue.sort_by(|a, b| {
-                    b.get("priority")
-                        .and_then(Value::as_i64)
-                        .unwrap_or(0)
-                        .cmp(&a.get("priority").and_then(Value::as_i64).unwrap_or(0))
-                        .then_with(|| {
-                            a.get("sequence")
-                                .and_then(Value::as_u64)
-                                .cmp(&b.get("sequence").and_then(Value::as_u64))
-                        })
-                });
+                session.queue.sort_by(queue_order);
                 (false, payload.clone())
             }
         };
@@ -492,6 +497,7 @@ mod commands {
     }
 
     #[tauri::command]
+    #[allow(clippy::too_many_arguments)] // each argument is a JS parameter
     pub(crate) fn update_notch_activity<R: Runtime>(
         app: AppHandle<R>,
         state: tauri::State<'_, NotchState>,
@@ -692,7 +698,12 @@ mod commands {
     }
 
     #[cfg(target_os = "macos")]
-    fn finish_transition<R: Runtime>(app: &AppHandle<R>, expanded: bool, gen: u64, timeout_ms: u64) {
+    fn finish_transition<R: Runtime>(
+        app: &AppHandle<R>,
+        expanded: bool,
+        gen: u64,
+        timeout_ms: u64,
+    ) {
         let _ = app.emit_to(
             LABEL,
             "notch-state",
@@ -1031,5 +1042,77 @@ pub(crate) mod native {
             let reduce: bool = msg_send![ws, accessibilityDisplayShouldReduceMotion];
             reduce
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(id: &str, priority: i64, sequence: u64) -> Value {
+        json!({"id": id, "priority": priority, "sequence": sequence})
+    }
+
+    fn ids(queue: &[Value]) -> Vec<&str> {
+        queue.iter().map(|v| v["id"].as_str().unwrap()).collect()
+    }
+
+    #[test]
+    fn queue_orders_by_priority_then_fifo() {
+        let mut queue = vec![
+            item("low", 0, 1),
+            item("high-late", 10, 4),
+            item("high-early", 10, 2),
+            item("negative", -5, 3),
+            item("low-late", 0, 5),
+        ];
+        queue.sort_by(queue_order);
+        assert_eq!(
+            ids(&queue),
+            ["high-early", "high-late", "low", "low-late", "negative"]
+        );
+    }
+
+    #[test]
+    fn missing_priority_counts_as_zero() {
+        let mut queue = vec![json!({"id": "none", "sequence": 1}), item("pos", 1, 2)];
+        queue.sort_by(queue_order);
+        assert_eq!(ids(&queue), ["pos", "none"]);
+    }
+
+    #[test]
+    fn has_activity_checks_active_and_queue() {
+        let session = NotchSession {
+            active: Some(item("active", 0, 1)),
+            queue: vec![item("queued", 0, 2)],
+            expanded: true,
+        };
+        assert!(session.has_activity("active"));
+        assert!(session.has_activity("queued"));
+        assert!(!session.has_activity("other"));
+        assert!(!NotchSession::default().has_activity("active"));
+    }
+
+    #[test]
+    fn animation_config_defaults() {
+        assert_eq!(animation_config(None), (ENTER_MS, EXIT_MS, false));
+        assert_eq!(
+            animation_config(Some(&Value::Null)),
+            (ENTER_MS, EXIT_MS, false)
+        );
+    }
+
+    #[test]
+    fn animation_config_clamps_and_reads_mode() {
+        let config = json!({"enterMs": 9_000, "exitMs": 50, "mode": "instant"});
+        assert_eq!(animation_config(Some(&config)), (2_000, 50, true));
+        let auto = json!({"mode": "auto", "enterMs": 0});
+        assert_eq!(animation_config(Some(&auto)), (0, EXIT_MS, false));
+    }
+
+    #[test]
+    fn animation_config_ignores_invalid_values() {
+        let config = json!({"enterMs": -1, "exitMs": "fast", "mode": 3});
+        assert_eq!(animation_config(Some(&config)), (ENTER_MS, EXIT_MS, false));
     }
 }

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Dynamic notch notifications for Tauri 2 on macOS"
 authors = ["Kamil Pyc"]
 edition = "2021"
+rust-version = "1.77.2"
 license = "MIT"
 repository = "https://github.com/PycKamil/tauri-plugin-notch"
 readme = "../../README.md"
