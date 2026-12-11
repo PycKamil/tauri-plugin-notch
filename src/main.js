@@ -1,11 +1,23 @@
 // Demo: call the notch plugin and display its action event.
+// Works with `withGlobalTauri` on or off (this example ships with it off);
+// apps using a bundler would import `invoke`/`listen` from `@tauri-apps/api`.
 (function () {
   var status = document.getElementById("status");
   var btn = document.getElementById("showBtn");
 
   function invoke(cmd, args) {
-    var t = window.__TAURI_INTERNALS__ || (window.__TAURI__ && window.__TAURI__.core) || window.__TAURI__;
+    var t = window.__TAURI_INTERNALS__ || (window.__TAURI__ && window.__TAURI__.core);
     return t.invoke(cmd, args || {});
+  }
+  function listen(event, handler) {
+    var t = window.__TAURI__;
+    if (t && t.event && t.event.listen) return t.event.listen(event, handler);
+    var i = window.__TAURI_INTERNALS__;
+    return i.invoke("plugin:event|listen", {
+      event: event,
+      target: { kind: "Any" },
+      handler: i.transformCallback(handler),
+    });
   }
   function say(txt, err) {
     status.textContent = txt;
@@ -24,11 +36,10 @@
   }
 
   btn.addEventListener("click", show);
-  var t = window.__TAURI__;
-  if (t && t.event && t.event.listen) {
-    t.event.listen("notch-action", function (e) {
-      say("notch-action received: " + JSON.stringify(e.payload));
-    });
-  }
+  listen("notch-action", function (e) {
+    say("notch-action received: " + JSON.stringify(e.payload));
+  }).catch(function (e) {
+    say("Could not listen for notch-action: " + e, true);
+  });
   setTimeout(show, 900); // auto-show once so the demo is visible on launch
 })();

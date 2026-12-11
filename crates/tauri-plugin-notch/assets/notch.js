@@ -22,6 +22,23 @@
     if (t && t.invoke) return t.invoke("plugin:notch|" + cmd, args || {});
     return Promise.reject(new Error("Tauri unavailable"));
   }
+  // Prefer the public global API when the host enables `withGlobalTauri`;
+  // otherwise use the same internal call `@tauri-apps/api/event` makes
+  // (`plugin:event|listen`, target `{kind: "Any"}`), which is always
+  // injected. Needs `core:event:allow-listen` (part of `core:default`).
+  function listen(event, handler) {
+    var t = window.__TAURI__;
+    if (t && t.event && t.event.listen) return t.event.listen(event, handler);
+    var i = window.__TAURI_INTERNALS__;
+    if (i && i.invoke && i.transformCallback) {
+      return i.invoke("plugin:event|listen", {
+        event: event,
+        target: { kind: "Any" },
+        handler: i.transformCallback(handler),
+      });
+    }
+    return Promise.reject(new Error("Tauri unavailable"));
+  }
   function action(actionId, shouldDismiss) {
     var dismiss = shouldDismiss !== false;
     if (dismiss) card.classList.add("leaving");
@@ -176,14 +193,12 @@
     invoke("notch_hide").catch(function () {});
   });
 
-  var t = window.__TAURI__;
-  if (t && t.event && t.event.listen) {
-    t.event.listen("notch-show", function (e) { render(e.payload, false); });
-    t.event.listen("notch-update", function (e) {
-      if (e.payload && e.payload.id === activeId) render(e.payload, true);
-    });
-    t.event.listen("notch-state", function (e) { document.body.dataset.state = e.payload.state; });
-    t.event.listen("notch-expiring", function () { card.classList.add("leaving"); });
-  }
+  function ignore() {}
+  listen("notch-show", function (e) { render(e.payload, false); }).catch(ignore);
+  listen("notch-update", function (e) {
+    if (e.payload && e.payload.id === activeId) render(e.payload, true);
+  }).catch(ignore);
+  listen("notch-state", function (e) { document.body.dataset.state = e.payload.state; }).catch(ignore);
+  listen("notch-expiring", function () { card.classList.add("leaving"); }).catch(ignore);
   invoke("notch_latest").then(function (p) { if (p) render(p, false); }).catch(function () {});
 })();

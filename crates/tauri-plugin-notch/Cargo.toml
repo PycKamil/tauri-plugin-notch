@@ -6,6 +6,9 @@ authors = ["Kamil Pyc"]
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/PycKamil/tauri-plugin-notch"
+readme = "../../README.md"
+keywords = ["tauri", "tauri-plugin", "macos", "notch", "notification"]
+categories = ["gui", "os::macos-apis"]
 links = "tauri-plugin-notch"
 build = "build.rs"
 

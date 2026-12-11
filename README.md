@@ -20,7 +20,9 @@ do not need to copy its Rust or frontend files.
 - **Activities:** each activity has an ID and priority. The current item stays
   visible; pending items are shown by descending priority, FIFO for ties.
   Dismissing or timing out an item promotes the next one. At most 64 items
-  can wait in the queue; additional requests return an error.
+  can wait in the queue; additional requests return an error. Showing an ID
+  that is already active or queued returns an error — use
+  `update_notch_activity` to change it instead.
 - **Lifetime:** defaults to 6s before dismissal begins; set `timeoutMs: 0` for
   an item that stays up until dismissed. Compacting or expanding restarts the
   active item's timer.
@@ -41,7 +43,13 @@ Add the plugin crate to your Tauri app's `src-tauri/Cargo.toml`:
 
 ```toml
 [dependencies]
-tauri-plugin-notch = { git = "https://github.com/PycKamil/tauri-plugin-notch", package = "tauri-plugin-notch" }
+tauri-plugin-notch = "0.1"
+```
+
+Or track the latest unreleased code from Git:
+
+```toml
+tauri-plugin-notch = { git = "https://github.com/PycKamil/tauri-plugin-notch" }
 ```
 
 Register it in the Tauri builder:
@@ -55,8 +63,13 @@ tauri::Builder::default()
 Add `"notch:default"` to the capabilities for every window that calls the
 plugin. The plugin creates a window labeled `notch`; grant the same permission
 to that window too. See `src-tauri/capabilities/` in the example app. The
-bundled notification window and example use Tauri's global JavaScript API, so
-enable `withGlobalTauri` in your Tauri config.
+notch window needs `core:event:allow-listen`, which `core:default` already
+includes.
+
+`withGlobalTauri` is not required; the example app runs with it off. The
+snippets below use `window.__TAURI__` for brevity — with a bundler, import
+`invoke` from `@tauri-apps/api/core` and `listen` from `@tauri-apps/api/event`
+and call the same command and event names.
 
 ## API
 
@@ -66,7 +79,7 @@ From JavaScript:
 await window.__TAURI__.core.invoke("plugin:notch|show_notch_notification", {
   title: "Deploy finished",        // required
   message: "Build 482 passed.",    // required (may be "")
-  id: "deploy-482",                // optional; defaults to a generated ID
+  id: "deploy-482",                // optional; must not already be active/queued
   priority: 10,                     // optional; higher pending items go first
   timeoutMs: 15000,                 // optional; 0 means persistent
   animation: { mode: "auto", enterMs: 280, exitMs: 180 },

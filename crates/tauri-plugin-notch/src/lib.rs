@@ -10,13 +10,16 @@
 //! capabilities for windows that use the plugin. The plugin serves its own
 //! hidden-window assets, so consumers do not need to copy frontend files.
 
+// Geometry and window helpers are only read by the AppKit code path.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
     plugin::{Builder, TauriPlugin},
-    AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, Runtime,
 };
 
 pub(crate) const LABEL: &str = "notch";
@@ -253,7 +256,25 @@ fn finish_active<R: Runtime>(app: &AppHandle<R>, expected_gen: u64) {
         (session.active.clone(), after)
     };
     if let Some(payload) = next {
-        let _ = present_payload(app, payload);
+        if present_payload(app, payload).is_err() {
+            // Could not present the promoted item (e.g. no screen right now).
+            // Put it back at the head of the queue so the next successful
+            // show promotes it, instead of leaving it stuck as "active".
+            if let Ok(mut session) = state.session.lock() {
+                let still_ours = session
+                    .active
+                    .as_ref()
+                    .and_then(|v| v.get("gen"))
+                    .and_then(Value::as_u64)
+                    == Some(after);
+                if still_ours {
+                    if let Some(failed) = session.active.take() {
+                        session.queue.insert(0, failed);
+                    }
+                }
+            }
+            hide_window(app);
+        }
     } else {
         shrink_and_hide(app, after);
     }
@@ -396,6 +417,16 @@ mod commands {
         });
         let (active, payload) = {
             let mut session = state.session.lock().map_err(|e| e.to_string())?;
+            let id_taken = session
+                .active
+                .iter()
+                .chain(session.queue.iter())
+                .any(|v| v.get("id").and_then(Value::as_str) == Some(activity_id.as_str()));
+            if id_taken {
+                return Err(format!(
+                    "notch activity \"{activity_id}\" is already active or queued; use update_notch_activity to change it"
+                ));
+            }
             if session.active.is_none() {
                 let mut active_payload = payload.clone();
                 let gen = state.gen.fetch_add(1, Ordering::SeqCst) + 1;
@@ -425,9 +456,14 @@ mod commands {
         };
         if active {
             if let Err(error) = present_payload(&app, payload) {
+                // Only drop the item that failed; anything queued meanwhile
+                // stays queued.
                 if let Ok(mut session) = state.session.lock() {
-                    session.active = None;
-                    session.queue.clear();
+                    if session.active.as_ref().and_then(|v| v.get("id"))
+                        == Some(&json!(activity_id))
+                    {
+                        session.active = None;
+                    }
                 }
                 return Err(error);
             }
@@ -547,11 +583,6 @@ mod commands {
                                 .get("timeoutMs")
                                 .and_then(Value::as_u64)
                                 .unwrap_or(SHOW_MS),
-                            animation_config(payload.get("animation")).1,
-                            payload
-                                .get("noMotion")
-                                .and_then(Value::as_bool)
-                                .unwrap_or(false),
                         )
                     })
                 } else {
@@ -566,7 +597,7 @@ mod commands {
         if let Some(payload) = active_payload {
             let _ = app.emit_to(LABEL, "notch-update", payload);
         }
-        if let Some((gen, timeout_ms, _exit_ms, _no_motion)) = timer_config {
+        if let Some((gen, timeout_ms)) = timer_config {
             start_hide_timer(&app, gen, timeout_ms);
         }
         Ok(true)
@@ -593,7 +624,8 @@ mod commands {
         state: &NotchState,
         expanded: bool,
     ) -> Result<(), String> {
-        let (from, to, gen, timeout_ms, exit_ms, reduce_motion) = {
+        // `dur_ms` is the entrance duration when expanding, exit when compacting.
+        let (from, to, gen, timeout_ms, dur_ms, reduce_motion) = {
             let mut session = state.session.lock().map_err(|e| e.to_string())?;
             if session.active.is_none() {
                 return Ok(());
@@ -636,40 +668,44 @@ mod commands {
                 )
             }
         };
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (from, to, dur_ms, reduce_motion);
+            Err("notch notifications are macOS only".into())
+        }
         #[cfg(target_os = "macos")]
         {
-            if reduce_motion {
-                let f = to;
+            if reduce_motion || dur_ms == 0 {
                 on_main(app, move |app| {
                     if let Some(w) = app.get_webview_window(LABEL) {
                         if let Ok(ns) = w.ns_window() {
-                            native::set_frame(ns, &f);
+                            native::set_frame(ns, &to);
                         }
                     }
                 })?;
             } else {
-                if (expanded && exit_ms > 0) || (!expanded && exit_ms > 0) {
-                    animate_frame(app, from, to, exit_ms, gen, !expanded, false);
-                }
+                animate_frame(app, from, to, dur_ms, gen, !expanded, false);
             }
+            finish_transition(app, expanded, gen, timeout_ms);
+            Ok(())
         }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = (app, from, to, gen);
-            return Err("notch notifications are macOS only".into());
-        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn finish_transition<R: Runtime>(app: &AppHandle<R>, expanded: bool, gen: u64, timeout_ms: u64) {
         let _ = app.emit_to(
             LABEL,
             "notch-state",
             json!({"state": if expanded {"expanded"} else {"compact"}}),
         );
         start_hide_timer(app, gen, timeout_ms);
-        Ok(())
     }
 
-    /// Action button in the island: shrink away and emit `notch-action` with
-    /// the shown payload's opaque `action` value. Host apps listen and react
-    /// (e.g. bring their window forward and deep-link).
+    /// Action button, custom button, or toggle in the island: emits
+    /// `notch-action` with the given (or the activity's default) opaque
+    /// `action` value. Dismisses the activity unless `dismiss` is `false`
+    /// (toggles keep it open). Host apps listen and react (e.g. bring their
+    /// window forward and deep-link).
     #[tauri::command]
     pub(crate) fn notch_action<R: Runtime>(
         app: AppHandle<R>,
@@ -702,6 +738,8 @@ mod commands {
 /// Creates the (hidden) window on first use. Main thread only.
 #[cfg(target_os = "macos")]
 fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::WebviewWindow<R>, String> {
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+
     if let Some(w) = app.get_webview_window(LABEL) {
         return Ok(w);
     }
@@ -829,7 +867,7 @@ pub(crate) mod native {
     unsafe impl Encode for NSEdgeInsets {
         const ENCODING: Encoding = Encoding::Struct(
             "NSEdgeInsets",
-            &[f64::ENCODING, f64::ENCODING, f64::ENCODING],
+            &[f64::ENCODING, f64::ENCODING, f64::ENCODING, f64::ENCODING],
         );
     }
 
