@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-update-notch-activity"
+description = "Enables the update_notch_activity command without any pre-configured scope."
+commands.allow = ["update_notch_activity"]
+
+[[permission]]
+identifier = "deny-update-notch-activity"
+description = "Denies the update_notch_activity command without any pre-configured scope."
+commands.deny = ["update_notch_activity"]

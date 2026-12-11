@@ -1,0 +1,13 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Allows showing and controlling notch notifications."
+permissions = [
+  "allow-show-notch-notification",
+  "allow-notch-latest",
+  "allow-notch-hide",
+  "allow-notch-action",
+  "allow-update-notch-activity",
+  "allow-expand-notch",
+  "allow-collapse-notch",
+]

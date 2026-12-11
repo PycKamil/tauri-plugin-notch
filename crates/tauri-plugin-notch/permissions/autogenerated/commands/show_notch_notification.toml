@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-show-notch-notification"
+description = "Enables the show_notch_notification command without any pre-configured scope."
+commands.allow = ["show_notch_notification"]
+
+[[permission]]
+identifier = "deny-show-notch-notification"
+description = "Denies the show_notch_notification command without any pre-configured scope."
+commands.deny = ["show_notch_notification"]

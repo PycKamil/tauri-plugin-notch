@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-expand-notch"
+description = "Enables the expand_notch command without any pre-configured scope."
+commands.allow = ["expand_notch"]
+
+[[permission]]
+identifier = "deny-expand-notch"
+description = "Denies the expand_notch command without any pre-configured scope."
+commands.deny = ["expand_notch"]

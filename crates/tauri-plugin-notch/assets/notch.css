@@ -19,6 +19,33 @@ body{
   padding:0 20px 14px;cursor:pointer;
 }
 .card[hidden]{display:none}
+.compact[hidden]{display:none}
+body[data-state="compact"] .card{display:none}
+body[data-state="expanded"] .compact{display:none}
+.compact{
+  appearance:none;border:0;position:absolute;z-index:2;top:0;left:50%;transform:translateX(-50%);
+  width:100%;height:100%;display:flex;align-items:center;justify-content:space-between;
+  border-radius:0 0 18px 18px;background:#090a0c;color:#f2f4f7;padding:0 14px;cursor:pointer;
+}
+.compact-leading,.compact-trailing{width:34%;display:flex;align-items:center;min-width:0}
+.compact-leading{justify-content:flex-end;padding-right:10px}
+.compact-trailing{justify-content:flex-start;padding-left:10px}
+.compact-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600}
+.compact.floating{width:min(300px,100%);justify-content:center;gap:7px;border-radius:999px}
+.compact.floating .compact-leading,.compact.floating .compact-trailing{width:auto;padding:0}
+.content{display:flex;flex-direction:column;gap:7px;margin-top:8px;max-height:90px;overflow:hidden}
+.custom-text{font-size:12px;line-height:1.35;color:#c6ccd6;white-space:pre-wrap}
+.custom-badge{align-self:flex-start;border-radius:999px;background:#272c34;color:#e8ecf2;padding:3px 8px;font-size:11px;font-weight:600}
+.custom-icon{font-size:20px;line-height:1}
+.custom-countdown{font-size:12px;font-variant-numeric:tabular-nums;color:#e8ecf2}
+.custom-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#d9dee7;cursor:pointer}
+.custom-toggle input{accent-color:#f26a1b}
+.custom-progress{display:flex;flex-direction:column;gap:4px}
+.progress-label{font-size:11px;color:#aeb6c3}
+.progress-track{height:5px;border-radius:99px;background:#303640;overflow:hidden}
+.progress-fill{height:100%;border-radius:inherit;background:#f26a1b;transition:width .2s var(--ease-out)}
+.custom-button{align-self:flex-start}
+body[data-state="compact"] .floating .compact{top:50%;height:28px;transform:translate(-50%,-50%)}
 /* Floating (notchless): transparent strip over the menu bar, detached
    rounded card below it; the window morph slides it out from behind the
    menu bar. Inset gap is set inline by notch.js (menu-bar height + 8). */
@@ -28,20 +55,20 @@ body{
    viewport until it crosses the menu bar) with a slight overshoot settle;
    exit accelerates back up. Content lands after the card (.16/.21/.26s).
    --top-inset (menu-bar height + gap) is set inline by notch.js. */
-.card.floating.play .body{animation:fly-in .44s cubic-bezier(.28,1.08,.36,1) both}
+.card.floating.play .body{animation:fly-in var(--enter-duration,.3s) cubic-bezier(.28,1.08,.36,1) both}
 .card.floating.play .row{animation-delay:.16s}
 .card.floating.play .message{animation-delay:.21s}
 .card.floating.play .actions{animation-delay:.26s}
-.card.floating.leaving .body{animation:fly-out .38s cubic-bezier(.55,0,.9,.4) both}
+.card.floating.leaving .body{animation:fly-out var(--exit-duration,.21s) cubic-bezier(.55,0,.9,.4) both}
 @keyframes fly-in{from{transform:translateY(calc(-100% - var(--top-inset,32px)))}to{transform:translateY(0)}}
 @keyframes fly-out{to{transform:translateY(calc(-100% - var(--top-inset,32px)))}}
 /* Content choreography: the window morph (Rust/AppKit) is the container
    reveal; title leads, message +50ms, actions +100ms — same ease-out
    family, only start times vary. Dot pulse is the ambient layer. */
-.card.play .row{animation:rise .26s var(--ease-out) both}
-.card.play .message{animation:rise .26s var(--ease-out) 50ms both}
-.card.play .actions{animation:rise .26s var(--ease-out) 100ms both}
-.card.play .dot{animation:dot-pulse .45s var(--ease-out) both}
+.card.play .row{animation:rise var(--content-duration,.3s) var(--ease-out) both}
+.card.play .message{animation:rise var(--content-duration,.3s) var(--ease-out) var(--message-delay,50ms) both}
+.card.play .actions{animation:rise var(--content-duration,.3s) var(--ease-out) var(--actions-delay,100ms) both}
+.card.play .dot{animation:dot-pulse var(--dot-duration,.45s) var(--ease-out) both}
 @keyframes rise{
   from{opacity:0;transform:translateY(8px)}
   to{opacity:1;transform:none}
@@ -55,7 +82,8 @@ body{
   .card.play .row,.card.play .message,.card.play .actions,.card.play .dot,.card.floating.play .body,.card.floating.leaving .body{animation:none}
   .btn{transition:none}
 }
-.body{height:100%;display:flex;flex-direction:column}
+.card.no-motion.play .row,.card.no-motion.play .message,.card.no-motion.play .actions,.card.no-motion.play .dot,.card.no-motion.floating.play .body,.card.no-motion.floating.leaving .body{animation:none}
+.body{height:100%;display:flex;flex-direction:column;overflow:hidden}
 .row{display:flex;align-items:center;gap:9px;min-width:0}
 .dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#5ea2ff}
 .dot.lvl-success{background:#3dd68c}
