@@ -421,6 +421,7 @@ mod commands {
         content: Option<Value>,
         timeout_ms: Option<u64>,
         animation: Option<Value>,
+        dismissible: Option<bool>,
     ) -> Result<Value, String> {
         let sequence = state.sequence.fetch_add(1, Ordering::SeqCst) + 1;
         let activity_id = id.unwrap_or_else(|| format!("activity-{sequence}"));
@@ -431,6 +432,8 @@ mod commands {
             "priority": priority.unwrap_or(0),
             "timeoutMs": timeout_ms.unwrap_or(SHOW_MS).min(MAX_TIMEOUT_MS),
             "animation": animation.unwrap_or(Value::Null),
+            // null = auto: Dismiss button only on persistent (timeoutMs 0) items.
+            "dismissible": dismissible,
             "title": title,
             "message": message,
             "level": level.unwrap_or_default(),
@@ -513,6 +516,7 @@ mod commands {
         content: Option<Value>,
         timeout_ms: Option<u64>,
         animation: Option<Value>,
+        dismissible: Option<bool>,
     ) -> Result<bool, String> {
         let reset_timer = timeout_ms.is_some() || animation.is_some();
         let (active_payload, timer_config) = {
@@ -558,6 +562,9 @@ mod commands {
             }
             if let Some(value) = animation {
                 obj.insert("animation".into(), value);
+            }
+            if let Some(value) = dismissible {
+                obj.insert("dismissible".into(), json!(value));
             }
             if is_active {
                 let mut payload = session.active.clone();

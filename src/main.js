@@ -23,6 +23,10 @@
     status.textContent = txt;
     status.className = err ? "err" : "";
   }
+  function fail(e) {
+    say("Notch notification failed: " + (e && e.message ? e.message : e) + " (expected off macOS — use your app's fallback)", true);
+  }
+  // Timed (default 6s): action button only — it leaves on its own.
   function show() {
     invoke("plugin:notch|show_notch_notification", {
       title: "Deploy finished",
@@ -30,9 +34,19 @@
       level: "success",
       actionLabel: "Open demo",
       action: { id: "demo-1", source: "notch-example" },
-    }).catch(function (e) {
-      say("Notch notification failed: " + (e && e.message ? e.message : e) + " (expected off macOS — use your app's fallback)", true);
-    });
+    }).catch(fail);
+  }
+  // Persistent (timeoutMs: 0): gets a Dismiss button on the right. Queued
+  // behind the timed one, so it appears when that one leaves.
+  function showPersistent() {
+    invoke("plugin:notch|show_notch_notification", {
+      title: "Standup",
+      message: "Starts in 4 min · Zoom",
+      level: "info",
+      timeoutMs: 0,
+      actionLabel: "Join",
+      action: { id: "join-standup", source: "notch-example" },
+    }).catch(fail);
   }
 
   btn.addEventListener("click", show);
@@ -41,5 +55,6 @@
   }).catch(function (e) {
     say("Could not listen for notch-action: " + e, true);
   });
-  setTimeout(show, 900); // auto-show once so the demo is visible on launch
+  // Auto-show on launch: a timed notification, then a queued persistent one.
+  setTimeout(function () { show(); showPersistent(); }, 900);
 })();

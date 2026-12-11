@@ -28,6 +28,10 @@ do not need to copy its Rust or frontend files.
 - **Lifetime:** defaults to 6s before dismissal begins; set `timeoutMs: 0` for
   an item that stays up until dismissed. Compacting or expanding restarts the
   active item's timer.
+- **Buttons:** actions sit on the left, primary first; Dismiss sits alone on
+  the right. By default Dismiss is shown only on persistent items
+  (`timeoutMs: 0`) — timed items leave on their own, and clicking the card
+  still dismisses them. Set `dismissible: true` or `false` to override.
 - **Motion:** per-item entrance and exit durations are configurable, with an
   `instant` mode. Both this setting and macOS Reduce Motion disable motion.
 - **Content:** optional safe blocks include text, badge, icon, progress,
@@ -45,7 +49,7 @@ Add the plugin crate to your Tauri app's `src-tauri/Cargo.toml`:
 
 ```toml
 [dependencies]
-tauri-plugin-notch = "0.1"
+tauri-plugin-notch = "0.2"
 ```
 
 Or track the latest unreleased code from Git:
@@ -85,6 +89,7 @@ await window.__TAURI__.core.invoke("plugin:notch|show_notch_notification", {
   priority: 10,                     // optional; higher pending items go first
   timeoutMs: 15000,                 // optional; 0 means persistent
   animation: { mode: "auto", enterMs: 280, exitMs: 180 },
+  dismissible: true,                // optional; default: only when timeoutMs is 0
   level: "success",                // info | success | warning | error
   actionLabel: "Open demo",        // optional; button hidden without action
   action: { id: "demo-1" },        // optional opaque JSON, echoed back
@@ -120,8 +125,8 @@ Events:
   stays open so the host can apply the change and update it in place.
 - `update_notch_activity` changes an active or queued item in place. It
   returns `false` when the ID is unknown.
-- Dismiss button and the 6s timer remove the active item and promote the next
-  queued item. `notch_hide` does the same.
+- The Dismiss button, a click on the card, and the timeout remove the active
+  item and promote the next queued item. `notch_hide` does the same.
 
 Example wiring (show window + deep link on action):
 

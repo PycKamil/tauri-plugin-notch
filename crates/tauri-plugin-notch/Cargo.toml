@@ -1,6 +1,6 @@
 [package]
 name = "tauri-plugin-notch"
-version = "0.1.0"
+version = "0.2.0"
 description = "Dynamic notch notifications for Tauri 2 on macOS"
 authors = ["Kamil Pyc"]
 edition = "2021"

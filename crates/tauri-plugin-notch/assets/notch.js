@@ -12,6 +12,7 @@
   var content = document.getElementById("content");
   var viewBtn = document.getElementById("viewBtn");
   var dismissBtn = document.getElementById("dismissBtn");
+  var actions = document.getElementById("actions");
   var shownGen = 0;
   var activeId = null;
   var hasAction = false;
@@ -174,6 +175,12 @@
     message.textContent = String(p.message || "");
     viewBtn.textContent = String(p.actionLabel || "Open");
     viewBtn.hidden = !hasAction;
+    // Auto (null): only persistent items get a Dismiss button; timed ones go
+    // away on their own and a click on the card still dismisses them.
+    var showDismiss = p.dismissible === true ||
+      (p.dismissible !== false && Number(p.timeoutMs) === 0);
+    dismissBtn.hidden = !showDismiss;
+    actions.hidden = !hasAction && !showDismiss;
     renderContent(p.content);
     card.hidden = false;
     compact.hidden = false;
