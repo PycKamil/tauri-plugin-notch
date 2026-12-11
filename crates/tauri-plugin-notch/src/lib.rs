@@ -216,6 +216,8 @@ fn shrink_and_hide<R: Runtime>(app: &AppHandle<R>, gen_after: u64) {
             }
         }
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = gen_after;
     hide_window(app);
 }
 
@@ -311,7 +313,8 @@ fn present_payload<R: Runtime>(app: &AppHandle<R>, mut payload: Value) -> Result
     if state.gen.load(Ordering::SeqCst) != gen {
         return Ok(());
     }
-    let geometry = on_main(app, move |app| {
+    // (notch height, floating, no motion); `None` when a newer item superseded this one.
+    let geometry: Option<(f64, bool, bool)> = on_main(app, move |app| {
         if app.state::<NotchState>().gen.load(Ordering::SeqCst) != gen {
             return Ok(None);
         }
@@ -676,7 +679,7 @@ mod commands {
         };
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (from, to, dur_ms, reduce_motion);
+            let _ = (app, from, to, gen, timeout_ms, dur_ms, reduce_motion);
             Err("notch notifications are macOS only".into())
         }
         #[cfg(target_os = "macos")]
